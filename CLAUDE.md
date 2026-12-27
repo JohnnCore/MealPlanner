@@ -380,16 +380,17 @@ Generated UI code is a **visual spec, not a drop-in component**. Before committi
 
 ### Domain Models
 
-| Domain         | Models                                                                                   |
-| -------------- | ---------------------------------------------------------------------------------------- |
-| User & Auth    | `User`, `Allergy`, `UserAllergy`                                                         |
-| Profile        | `User` (diet, servings, leftovers, notification prefs) + `UserAllergy` selection         |
-| Ingredients    | `Ingredient`                                                                             |
-| Pantry         | `PantryItem`                                                                             |
-| Recipes        | `Recipe` (incl. `difficulty`, `cookTimeMinutes`), `RecipeIngredient`, `RecipeFavorite`   |
-| Meal Planning  | `MealPlan`                                                                               |
-| Shopping Lists | `ShoppingList`, `ShoppingCategory`, `ShoppingListItem`, `ShoppingListCollaborator`       |
-| AI             | `AIGeneration` — audit log of every `services/ai.ts` call (prompt, raw response, tokens) |
+| Domain         | Models                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| User & Auth    | `User`, `Allergy`, `UserAllergy`                                                                              |
+| Profile        | `User` (diet, servings, leftovers, notification prefs) + `UserAllergy` selection                              |
+| Ingredients    | `Ingredient`                                                                                                  |
+| Pantry         | `PantryItem`                                                                                                  |
+| Recipes        | `Recipe` (incl. `difficulty`, `cookTimeMinutes`), `RecipeIngredient`, `RecipeFavorite`                        |
+| Meal Planning  | `MealPlan`                                                                                                    |
+| Statistics     | No models of its own — aggregates cooked `MealPlan` × `RecipeIngredient` × `Ingredient` nutrition (per 100 g) |
+| Shopping Lists | `ShoppingList`, `ShoppingCategory`, `ShoppingListItem`, `ShoppingListCollaborator`                            |
+| AI             | `AIGeneration` — audit log of every `services/ai.ts` call (prompt, raw response, tokens)                      |
 
 ---
 
@@ -479,11 +480,20 @@ npm run test:watch    # Vitest in watch mode
 
 ---
 
+## 9.4 Statistics (consumption dashboard)
+
+- **"Consumed" = a `MealPlan` with `cookedAt` set**, grouped by its plain `date` (never a timestamp), so time zones can't move a meal to another day. The browser resolves presets ("last 7 days") against its own calendar today and sends `from`/`to`/`today` keys to `GET /api/statistics`; nothing on the server converts time zones.
+- **Nutrition lives on `Ingredient`, per 100 g** (kcal / g / mg sodium; `null` = unknown, never 0). Only recipe lines in mass units (g/kg) can be converted to grams — volume and count units are listed as "not counted" because the app tracks no density/piece weight (see `constants/unit.ts`). Adding `gramsPerUnit`-style fields is the way to lift that limit.
+- **Portions**: each recipe line is scaled by `MealPlan.servings / Recipe.servings` inside the SQL aggregate (`server/statistics/queries.ts`); `utils/statistics.ts` is the single place nutrition is computed from those rows.
+- **Not tracked, so not shown**: ingredients added over time, wasted food, and the shopping-list → pantry → meal lineage (checked items are deleted when moved to the pantry, and pantry rows carry no history). It needs an inventory movement log first.
+
+---
+
 ## 9.5 Testing (Vitest)
 
 - **Why Vitest, not Jest**: the project started on Jest (`next/jest`) and migrated once the suite was still small enough for the switch to be cheap — faster (esbuild vs. SWC-via-`next/jest`), less config (native tsconfig-paths resolution instead of a hand-written alias map), and a nicer watch mode. Nothing under test touches React components or a Next-specific API, so `next/jest`'s main selling point (CSS/image mocking, bundler parity) wasn't buying anything here. Re-litigate this only if component testing needs actually show up.
 - **Config**: `vitest.config.mts` at the repo root. `resolve.tsconfigPaths: true` is Vite's native tsconfig-paths resolution (no plugin dependency) — it reads `tsconfig.json`'s `paths` directly, which is exactly what `next/jest` couldn't do reliably. `test.clearMocks: true` clears every mock's call history between tests — without it, `.mock.calls[0]` in one test can silently pick up a call made by an earlier one.
-- **Environment**: `test.environment: 'node'` — every test so far covers server-only logic (`services/`, `lib/`, `server/`), no DOM. Switch to `'jsdom'` (globally or per-file via a `// @vitest-environment jsdom` docblock) when component tests are added; don't flip the whole suite for that.
+- **Environment**: `test.environment: 'node'`. Component tests (`tests/components/*.test.tsx`, `@testing-library/react`) opt into jsdom per file with a `// @vitest-environment jsdom` docblock — see `tests/components/StatisticsClient.test.tsx`, which mocks only the fetch wrapper and Server Action and runs the real hooks, store and components.
 - **File convention**: a top-level `tests/` directory that mirrors `src/`'s path structure — `src/utils/dietarySafety.ts` is tested by `tests/utils/dietarySafety.test.ts`, `src/services/ai.ts` by `tests/services/ai.test.ts`, and so on. Test code is kept physically separate from application code (not co-located), so `src/` stays exclusively what ships. Every test file imports the module under test via the `@/` alias (`@/utils/dietarySafety`), never a relative path — the alias survives the file living in a different tree, and it matches this codebase's "always `@/`, never relative" convention (§4.1) instead of fighting it.
 - **Globals**: not enabled. Every test file imports `describe`/`it`/`expect`/`vi`/etc. explicitly from `'vitest'` rather than relying on `test.globals: true` — keeps things working without adding `"vitest/globals"` to tsconfig's `types` (which would narrow global type auto-inclusion for the whole app, not just tests).
 - **ESLint**: `@vitest/eslint-plugin`'s `recommended` config is scoped to `**/*.test.ts(x)` in `eslint.config.mjs` — Vitest-specific correctness rules (`expect-expect`, `no-identical-title`, `valid-expect`, `no-disabled-tests`). No globals config needed on the ESLint side either, for the same reason as above.

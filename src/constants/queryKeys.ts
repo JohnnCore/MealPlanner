@@ -1,3 +1,5 @@
+import type { StatisticsQuery } from '@/types/statistics';
+
 /**
  * Centralized React Query key factory.
  *
@@ -30,5 +32,11 @@ export const queryKeys = {
     all: ['mealPlan'] as const,
     range: (startKey: string, endKey: string) =>
       [...queryKeys.mealPlan.all, 'range', startKey, endKey] as const,
+  },
+
+  /* -- Statistics -- */
+  statistics: {
+    all: ['statistics'] as const,
+    query: (query: StatisticsQuery) => [...queryKeys.statistics.all, query] as const,
   },
 } as const;

@@ -1,5 +1,6 @@
 import type { IngredientCategory } from '@prisma/client';
 
+import type { NutrientKey } from '@/constants/statistics';
 import prisma from '@/lib/prisma';
 import { findVisibleIngredientByName } from '@/server/ingredients/queries';
 
@@ -23,4 +24,21 @@ export async function findOrCreateIngredientForUser(
       createdByUserId: userId,
     },
   });
+}
+
+/**
+ * Sets an ingredient's nutrition per 100 g. Scoped to ingredients the user created — the
+ * shared catalogue (`createdByUserId: null`) and other users' ingredients are never
+ * touched. Returns `false` when nothing matched.
+ */
+export async function updateOwnIngredientNutrition(
+  id: string,
+  userId: string,
+  nutrition: Record<NutrientKey, number | null>,
+): Promise<boolean> {
+  const { count } = await prisma.ingredient.updateMany({
+    where: { id, createdByUserId: userId },
+    data: nutrition,
+  });
+  return count > 0;
 }

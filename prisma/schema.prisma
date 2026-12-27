@@ -163,10 +163,17 @@ model Ingredient {
   category    IngredientCategory
   icon        String  @default("🥘")
 
+  // Nutrition per 100 g (sodium in mg, everything else in g; calories in kcal). All optional —
+  // a missing value means "unknown", never zero. Only mass-unit recipe lines can be
+  // converted to grams (see utils/statistics.ts), so these say nothing about volume/count units.
   calories    Float?
   protein     Float?
   carbs       Float?
   fats        Float?
+  fiber        Float?
+  sugar        Float?
+  saturatedFat Float?
+  sodium       Float?
 
   createdByUserId String?
   createdBy       User?   @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)

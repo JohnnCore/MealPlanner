@@ -1,0 +1,5 @@
+-- AlterTable
+ALTER TABLE "Ingredient" ADD COLUMN     "fiber" DOUBLE PRECISION,
+ADD COLUMN     "saturatedFat" DOUBLE PRECISION,
+ADD COLUMN     "sodium" DOUBLE PRECISION,
+ADD COLUMN     "sugar" DOUBLE PRECISION;

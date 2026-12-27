@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BarChart3,
   BookOpen,
   Calendar,
   ChefHat,
@@ -32,6 +33,7 @@ const navItems = [
   { href: '/recipes', label: 'AI Recipes', Icon: Lightbulb },
   { href: '/planner', label: 'Meal Planner', Icon: Calendar },
   { href: '/shopping-list', label: 'Shopping List', Icon: ShoppingCart },
+  { href: '/statistics', label: 'Statistics', Icon: BarChart3 },
   { href: '/marketplace', label: 'Marketplace', Icon: BookOpen },
   { href: '/profile', label: 'Profile', Icon: User },
 ] as const;

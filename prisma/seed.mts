@@ -14,6 +14,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 
+import { nutritionFor } from './nutritionData.mts';
+
 /** The eight major allergens surfaced in the profile's allergy picker. */
 const DEFAULT_ALLERGIES = [
   'Dairy',
@@ -97,11 +99,42 @@ async function main() {
     );
 
     if (newIngredients.length > 0) {
-      await prisma.ingredient.createMany({ data: newIngredients });
+      await prisma.ingredient.createMany({
+        data: newIngredients.map(i => ({ ...i, ...nutritionFor(i.name) })),
+      });
     }
 
+    // Backfill nutrition on shared ingredients that have none yet — including ones the AI
+    // recipe generator created. Never overwrites a value that's already there, and never
+    // touches a user's private ingredients.
+    const withoutNutrition = await prisma.ingredient.findMany({
+      where: {
+        createdByUserId: null,
+        calories: null,
+        protein: null,
+        carbs: null,
+        fats: null,
+        fiber: null,
+        sugar: null,
+        saturatedFat: null,
+        sodium: null,
+      },
+      select: { id: true, name: true },
+    });
+
+    let nutritionFilled = 0;
+    for (const { id, name } of withoutNutrition) {
+      const nutrition = nutritionFor(name);
+      if (!nutrition) continue;
+      await prisma.ingredient.update({ where: { id }, data: nutrition });
+      nutritionFilled += 1;
+    }
+    process.stdout.write(`Filled nutrition on ${nutritionFilled} shared ingredients.\n`);
+
     const ingredientCount = await prisma.ingredient.count({ where: { createdByUserId: null } });
-    process.stdout.write(`Seeded ingredients — ${ingredientCount} global ingredients in database.\n`);
+    process.stdout.write(
+      `Seeded ingredients — ${ingredientCount} global ingredients in database.\n`,
+    );
   } finally {
     await prisma.$disconnect();
     await pool.end();
